@@ -15,28 +15,24 @@
  */
 package com.risquanter.hdr
 
-import scala.io.Source
-
 /** Tests for HDR, ported from the Java HDRTest.
   *
   * Validates implementation against reference Excel calculations
-  * using 10 000 data points.
+  * using 10 000 data points. Runs on both JVM and Scala.js — the
+  * reference data is loaded through the platform-specific
+  * [[TestDataSource]] (classloader on JVM, Node fs on JS).
   */
 class HDRSuite extends munit.FunSuite:
 
   private val Separator    = ";"
-  private val TestFile     = "testfile.txt"
   private val AbsTolHdr       = 0.000000000000001   // 1e-15 absolute
   private val RelTolLognormal  = 0.00000001          // 1e-8  relative (Acklam approx vs commons-math3)
 
   case class TestData(counter: Int, expectedHdr: Double, expectedLognormal: Double)
 
   private def readTestData(): List[TestData] =
-    val stream = getClass.getClassLoader.getResourceAsStream(TestFile)
-    assert(stream != null, s"Test file not found: $TestFile")
-    val source = Source.fromInputStream(stream, "UTF-8")
-    try
-      source.getLines().zipWithIndex.map { (line, idx) =>
+    TestDataSource.readTestFile().linesIterator.zipWithIndex.collect {
+      case (line, idx) if line.nonEmpty =>
         val parts = line.split(Separator)
         assert(
           parts.length == 3,
@@ -47,8 +43,7 @@ class HDRSuite extends munit.FunSuite:
           parts(1).toDouble,
           parts(2).toDouble
         )
-      }.toList
-    finally source.close()
+    }.toList
 
   // ----------------------------------------------------------------
   //  Test 1: HDR output matches reference Excel implementation
